@@ -87,10 +87,23 @@ class AlienInvasion:
         # 更新子弹的位置
         self.bullets.update()
         
-        #删除已消失的子弹
+        # 删除已消失的子弹
         for bullet in self.bullets.copy():
             if bullet.rect.bottom <= 0:
                 self.bullets.remove(bullet)
+        
+        self._check_bullet_collisions()
+                
+    def _check_bullet_collisions(self):            
+        # 检查是否有子弹击中了外星人
+        # 如果是，就删除相应的子弹和外星人
+        collisions = pygame.sprite.groupcollide(
+            self.bullets, self.aliens, True, True)
+        
+        if not self.aliens:
+            # 删除现有的子弹并创建一个新的外星舰队
+            self.bullets.empty()
+            self._create_fleet()
                 
     def _update_aliens(self):
         """更新外星人舰队中所有外星人的位置"""
