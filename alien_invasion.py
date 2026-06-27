@@ -1,8 +1,10 @@
 import sys
+from time import sleep
 
 import pygame
 
 from settings import Settings
+from game_stats import GameStats
 from ship import Ship
 from bullet import Bullet
 from alien import Alien
@@ -20,6 +22,10 @@ class AlienInvasion:
         self.settings.screen_height = self.screen.get_rect().height
         pygame.display.set_caption("Alien Invasion")
         
+        # 创建一个用于存储游戏统计信息的实例
+        self.stats = GameStats(self)
+        
+        
         self.ship = Ship(self)
         self.bullets = pygame.sprite.Group()
         self.aliens = pygame.sprite.Group()
@@ -29,17 +35,49 @@ class AlienInvasion:
         # 设置背景色
         self.bg_color = (230, 230, 230)
         
+        # 游戏启动后处于活跃状态
+        self.game_active = True
+        
     def run_game(self):
         """开始游戏的主循环"""
         while True:
             self._check_events()
-            self.ship.update()
-            self._update_bullets()
-            self._update_aliens()
+            
+            if self.game_active:
+                self.ship.update()
+                self._update_bullets()
+                self._update_aliens()
+            
             self._update_screen()
             self.clock.tick(60)
             
+    def _ship_hit(self):
+        """响应飞船和外星人的碰撞"""
+        if self.stats.ships_left > 0:
+            # 将ship_left减1
+            self.stats.ships_left -= 1
             
+            # 清空外星人列表和子弹列表
+            self.bullets.empty()
+            self.aliens.empty()
+            
+            # 创建一个新的外星舰队，并将飞船放在屏幕底部的中央
+            self._create_fleet()
+            self.ship.center_ship()
+            
+            # 暂停
+            sleep(0.5)
+        else:
+            self.game_active = False
+        
+        
+    def _check_alien_bottom(self):
+        """检查是否有外星人到达了屏幕的下边缘"""
+        for alien in self.aliens.sprites():
+            if alien.rect.bottom >= self.settings.screen_height:
+                # 像飞船被撞倒一样进行处理
+                self._ship_hit() 
+                break       
             
             
         
@@ -109,6 +147,13 @@ class AlienInvasion:
         """更新外星人舰队中所有外星人的位置"""
         self._check_fleet_edges()
         self.aliens.update()
+        
+        # 检测外星人和飞船之间的碰撞
+        if pygame.sprite.spritecollideany(self.ship, self.aliens):
+            self._ship_hit()
+            
+        # 检查是否有外星人到达了屏幕的下边缘
+        self._check_alien_bottom()
                 
     def _create_fleet(self):
         """创建一个外星人舰队"""
