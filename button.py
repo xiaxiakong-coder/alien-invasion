@@ -27,6 +27,10 @@ class Button:
         self.msg_image_rect = self.msg_image.get_rect()
         self.msg_image_rect.center = self.rect.center
         
+    def set_center(self, center_pos):
+        self.rect.center = center_pos
+        self.msg_image_rect.center = self.rect.center
+    
     def draw_button(self):
         """绘制一个用颜色填充的按钮，再绘制文本"""
         self.screen.fill(self.button_color, self.rect)

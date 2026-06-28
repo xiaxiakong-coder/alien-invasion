@@ -39,9 +39,23 @@ class AlienInvasion:
         # 游戏启动后处于活跃状态
         self.game_active = False
         
-        # 创建Play按钮
-        self.play_button = Button(self, "Play")
+        self._set_play_button()
         
+        
+        
+    def _set_play_button(self):
+        # 创建Play按钮
+        self.play_button = Button(self, "Level 1")
+        self.play_button.set_center((self.settings.screen_width / 2, 
+                                        self.settings.screen_height / 2 - 60))
+        
+        # 创建难度等级button
+        
+        self.level_2_button = Button(self, "Level 2")
+        self.level_3_button = Button(self, "Level 3")
+        self.level_3_button.set_center((self.settings.screen_width / 2, 
+                                        self.settings.screen_height / 2 + 60))
+    
     def run_game(self):
         """开始游戏的主循环"""
         while True:
@@ -107,6 +121,19 @@ class AlienInvasion:
         if button_clicked and not self.game_active:
             # 还原游戏设置
             self.settings.initialize_dynamic_settings()
+            self._start_game()
+            
+        level_2_button_clicked = self.level_2_button.rect.collidepoint(mouse_pos)
+        if level_2_button_clicked and not self.game_active:
+            self.settings.initialize_dynamic_settings()
+            self.settings.increase_speed()
+            self._start_game()
+            
+        level_3_button_clicked = self.level_3_button.rect.collidepoint(mouse_pos)
+        if level_3_button_clicked and not self.game_active:
+            self.settings.initialize_dynamic_settings()
+            self.settings.increase_speed()
+            self.settings.increase_speed()
             self._start_game()
             
     
@@ -240,6 +267,8 @@ class AlienInvasion:
         # 如果游戏处于非活动状态，就绘制Play按钮
         if not self.game_active:
             self.play_button.draw_button()
+            self.level_2_button.draw_button()
+            self.level_3_button.draw_button()
                     
         pygame.display.flip()
                         
