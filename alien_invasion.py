@@ -105,7 +105,13 @@ class AlienInvasion:
         """在玩家单击Play按钮时开始新游戏"""
         button_clicked = self.play_button.rect.collidepoint(mouse_pos)
         if button_clicked and not self.game_active:
-            # 重置游戏的统计信息
+            # 还原游戏设置
+            self.settings.initialize_dynamic_settings()
+            self._start_game()
+            
+    
+    def _start_game(self):
+        # 重置游戏的统计信息
             self.stats.reset_stats()
             self.game_active = True
             
@@ -118,8 +124,7 @@ class AlienInvasion:
             self.ship.center_ship()
             
             # 隐藏光标
-            pygame.mouse.set_visible(False)
-                       
+            pygame.mouse.set_visible(False)                   
                     
     def _check_keydown_events(self, event):
         """响应按下"""
@@ -133,6 +138,8 @@ class AlienInvasion:
             sys.exit()
         elif event.key == pygame.K_SPACE:
             self._fire_bullet()
+        elif event.key == pygame.K_p:
+            self._start_game()
         
             
     def _check_keyup_events(self, event):
@@ -170,6 +177,7 @@ class AlienInvasion:
             # 删除现有的子弹并创建一个新的外星舰队
             self.bullets.empty()
             self._create_fleet()
+            self.settings.increase_speed()
                 
     def _update_aliens(self):
         """更新外星人舰队中所有外星人的位置"""
