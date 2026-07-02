@@ -9,6 +9,7 @@ from ship import Ship
 from bullet import Bullet
 from alien import Alien
 from button import Button
+from scoreboard import Scoreboard
 
 class AlienInvasion:
     """管理游戏资源和行为的类"""
@@ -25,6 +26,7 @@ class AlienInvasion:
         
         # 创建一个用于存储游戏统计信息的实例
         self.stats = GameStats(self)
+        self.sb = Scoreboard(self)
         
         
         self.ship = Ship(self)
@@ -52,6 +54,7 @@ class AlienInvasion:
         # 创建难度等级button
         
         self.level_2_button = Button(self, "Level 2")
+
         self.level_3_button = Button(self, "Level 3")
         self.level_3_button.set_center((self.settings.screen_width / 2, 
                                         self.settings.screen_height / 2 + 60))
@@ -74,6 +77,7 @@ class AlienInvasion:
         if self.stats.ships_left > 0:
             # 将ship_left减1
             self.stats.ships_left -= 1
+            self.sb.prep_ships()
             
             # 清空外星人列表和子弹列表
             self.bullets.empty()
@@ -117,24 +121,28 @@ class AlienInvasion:
                 
     def _check_play_button(self, mouse_pos):
         """在玩家单击Play按钮时开始新游戏"""
-        button_clicked = self.play_button.rect.collidepoint(mouse_pos)
-        if button_clicked and not self.game_active:
-            # 还原游戏设置
-            self.settings.initialize_dynamic_settings()
-            self._start_game()
+        click_level = 0
+        if self.play_button.rect.collidepoint(mouse_pos):
+            click_level = 1
+        elif self.level_2_button.rect.collidepoint(mouse_pos):
+            click_level = 2
+        elif self.level_3_button.rect.collidepoint(mouse_pos):
+            click_level = 3
             
-        level_2_button_clicked = self.level_2_button.rect.collidepoint(mouse_pos)
-        if level_2_button_clicked and not self.game_active:
+        if click_level > 0 and not self.game_active:
             self.settings.initialize_dynamic_settings()
-            self.settings.increase_speed()
-            self._start_game()
+            self.stats.reset_stats()
+            for _ in range(click_level - 1):
+                
+                self.settings.increase_speed()
+                self.stats.increase_level()
+                self.sb.prep_level()
+                self.sb.prep_score()
+                self.sb.prep_ships()
+                self.sb.show_score()
+                
+            self._start_game()   
             
-        level_3_button_clicked = self.level_3_button.rect.collidepoint(mouse_pos)
-        if level_3_button_clicked and not self.game_active:
-            self.settings.initialize_dynamic_settings()
-            self.settings.increase_speed()
-            self.settings.increase_speed()
-            self._start_game()
             
     
     def _start_game(self):
@@ -200,11 +208,21 @@ class AlienInvasion:
         collisions = pygame.sprite.groupcollide(
             self.bullets, self.aliens, True, True)
         
+        if collisions:
+            for aliens in collisions.values():
+                self.stats.score += self.settings.alien_points * len(aliens)
+            self.sb.prep_score()
+            self.sb.check_high_score()
+        
         if not self.aliens:
             # 删除现有的子弹并创建一个新的外星舰队
             self.bullets.empty()
             self._create_fleet()
             self.settings.increase_speed()
+            
+            # 提高等级
+            self.stats.increase_level()
+            self.sb.prep_level()
                 
     def _update_aliens(self):
         """更新外星人舰队中所有外星人的位置"""
@@ -263,6 +281,9 @@ class AlienInvasion:
             bullet.draw_bullet()
         self.ship.blitme()
         self.aliens.draw(self.screen)
+        
+        # 显示得分
+        self.sb.show_score()
         
         # 如果游戏处于非活动状态，就绘制Play按钮
         if not self.game_active:
