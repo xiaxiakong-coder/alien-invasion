@@ -18,6 +18,9 @@ class Scoreboard:
         self.text_color = (30, 30, 30)
         self.font = pygame.font.SysFont(None, 48)
         
+        self.prep_image()
+    
+    def prep_image(self):
         # 准备包含最高分和当前得分的图像
         self.prep_score()
         self.prep_high_score()

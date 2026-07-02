@@ -1,3 +1,6 @@
+from pathlib import Path
+import json
+
 class GameStats:
     """跟踪游戏的统计信息"""
     
@@ -7,6 +10,12 @@ class GameStats:
         self.reset_stats()
         # 在任何情况下都不应该重置最高分
         self.high_score = 0
+        
+        self.path = Path('high_score_record.json')
+        if self.path.exists():
+            contents = self.path.read_text()
+            self.high_score = json.loads(contents)
+        
         
     def reset_stats(self):
         """初始化在游戏运行期间可能变化的统计信息"""

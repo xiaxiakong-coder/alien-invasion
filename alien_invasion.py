@@ -1,5 +1,7 @@
 import sys
 from time import sleep
+from pathlib import Path
+import json
 
 import pygame
 
@@ -91,6 +93,7 @@ class AlienInvasion:
             sleep(0.5)
         else:
             self.game_active = False
+            
             pygame.mouse.set_visible(True)
         
         
@@ -108,6 +111,7 @@ class AlienInvasion:
         """响应按键和鼠标事件"""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
+                self._write_high_score()
                 sys.exit()
             elif event.type == pygame.KEYDOWN:
                 self._check_keydown_events(event)
@@ -136,9 +140,7 @@ class AlienInvasion:
                 
                 self.settings.increase_speed()
                 self.stats.increase_level()
-                self.sb.prep_level()
-                self.sb.prep_score()
-                self.sb.prep_ships()
+                self.sb.prep_image()
                 self.sb.show_score()
                 
             self._start_game()   
@@ -170,12 +172,17 @@ class AlienInvasion:
             # 向左移动飞船
             self.ship.moving_left = True
         elif event.key == pygame.K_q:
+            self._write_high_score()
             sys.exit()
         elif event.key == pygame.K_SPACE:
             self._fire_bullet()
         elif event.key == pygame.K_p:
             self._start_game()
-        
+    
+    def _write_high_score(self):
+        high_score_record = self.stats.high_score 
+        contents = json.dumps(high_score_record)
+        self.stats.path.write_text(contents)  
             
     def _check_keyup_events(self, event):
         """响应释放"""
@@ -216,6 +223,10 @@ class AlienInvasion:
         
         if not self.aliens:
             # 删除现有的子弹并创建一个新的外星舰队
+            self._start_new_level()
+            
+    def _start_new_level(self):
+        # 删除现有的子弹并创建一个新的外星舰队
             self.bullets.empty()
             self._create_fleet()
             self.settings.increase_speed()
@@ -283,6 +294,7 @@ class AlienInvasion:
         self.aliens.draw(self.screen)
         
         # 显示得分
+        self.sb.prep_image()
         self.sb.show_score()
         
         # 如果游戏处于非活动状态，就绘制Play按钮
