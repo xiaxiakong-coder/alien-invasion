@@ -2,7 +2,8 @@ import sys
 from time import sleep
 from pathlib import Path
 import json
-
+import math
+import random
 import pygame
 
 from settings import Settings
@@ -12,12 +13,15 @@ from bullet import Bullet
 from alien import Alien
 from button import Button
 from scoreboard import Scoreboard
+from alien_bullet import AlienBullet
+from shield import Shield
 
 class AlienInvasion:
     """管理游戏资源和行为的类"""
     def __init__(self):
         """初始化游戏并创建游戏资源"""
         pygame.init()
+        pygame.mixer.init()
         self.clock = pygame.time.Clock()
         self.settings = Settings()
         
@@ -34,6 +38,8 @@ class AlienInvasion:
         self.ship = Ship(self)
         self.bullets = pygame.sprite.Group()
         self.aliens = pygame.sprite.Group()
+        self.alien_bullets = pygame.sprite.Group()
+        self.shield = Shield(self)
         
         self._create_fleet()
         
@@ -44,6 +50,17 @@ class AlienInvasion:
         self.game_active = False
         
         self._set_play_button()
+        
+        # 加载音效
+        self.shooting_sound = pygame.mixer.Sound("sound_effects/shooting.mp3")
+        self.shooting_sound.set_volume(0.2)
+        
+        self.boom_sound = pygame.mixer.Sound("sound_effects/boom.mp3")
+        self.boom_sound.set_volume(0.4)
+        
+        self.bounce_sound = pygame.mixer.Sound("sound_effects/bounce.mp3")
+        self.bounce_sound.set_volume(0.2)
+        
         
         
         
@@ -61,50 +78,7 @@ class AlienInvasion:
         self.level_3_button.set_center((self.settings.screen_width / 2, 
                                         self.settings.screen_height / 2 + 60))
     
-    def run_game(self):
-        """开始游戏的主循环"""
-        while True:
-            self._check_events()
-            
-            if self.game_active:
-                self.ship.update()
-                self._update_bullets()
-                self._update_aliens()
-            
-            self._update_screen()
-            self.clock.tick(60)
-            
-    def _ship_hit(self):
-        """响应飞船和外星人的碰撞"""
-        if self.stats.ships_left > 0:
-            # 将ship_left减1
-            self.stats.ships_left -= 1
-            self.sb.prep_ships()
-            
-            # 清空外星人列表和子弹列表
-            self.bullets.empty()
-            self.aliens.empty()
-            
-            # 创建一个新的外星舰队，并将飞船放在屏幕底部的中央
-            self._create_fleet()
-            self.ship.center_ship()
-            
-            # 暂停
-            sleep(0.5)
-        else:
-            self.game_active = False
-            
-            pygame.mouse.set_visible(True)
-        
-        
-    def _check_alien_bottom(self):
-        """检查是否有外星人到达了屏幕的下边缘"""
-        for alien in self.aliens.sprites():
-            if alien.rect.bottom >= self.settings.screen_height:
-                # 像飞船被撞倒一样进行处理
-                self._ship_hit() 
-                break       
-            
+    
             
         
     def _check_events(self):
@@ -138,12 +112,25 @@ class AlienInvasion:
             self.stats.reset_stats()
             for _ in range(click_level - 1):
                 
+                
                 self.settings.increase_speed()
                 self.stats.increase_level()
                 self.sb.prep_image()
                 self.sb.show_score()
-                
-            self._start_game()   
+            
+            self.game_active = True
+            
+            # 清空外星人列表和子弹列表
+            self.bullets.empty()
+            self.aliens.empty()
+            
+            # 创建一个新的外星舰队，并将飞船放在屏幕底部的中央
+            self._create_fleet()
+            self.ship.center_ship()
+            
+            # 隐藏光标
+            pygame.mouse.set_visible(False)    
+               
             
             
     
@@ -191,24 +178,38 @@ class AlienInvasion:
         elif event.key == pygame.K_LEFT:
             self.ship.moving_left = False       
     
-    def _fire_bullet(self):
-        """创建一颗子弹，并将其加入编组bullets"""
-        if len(self.bullets) < self.settings.bullets_allowed:
-            new_bullet = Bullet(self) 
-            self.bullets.add(new_bullet)                      
-                    
-    def _update_bullets(self):
-        """更新子弹的位置并删除已消失的子弹"""
-        # 更新子弹的位置
-        self.bullets.update()
-        
-        # 删除已消失的子弹
-        for bullet in self.bullets.copy():
-            if bullet.rect.bottom <= 0:
-                self.bullets.remove(bullet)
-        
-        self._check_bullet_collisions()
-                
+    def _check_alien_bottom(self):
+        """检查是否有外星人到达了屏幕的下边缘"""
+        for alien in self.aliens.sprites():
+            if alien.rect.bottom >= self.settings.screen_height:
+                # 像飞船被撞倒一样进行处理
+                self._ship_hit() 
+                break       
+    
+    def _ship_hit(self):
+        """响应飞船和外星人的碰撞"""
+        if self.stats.ships_left > 0:
+            # 将ship_left减1
+            self.stats.ships_left -= 1
+            self.boom_sound.play()
+            self.sb.prep_ships()
+            
+            # 清空外星人列表和子弹列表
+            self.bullets.empty()
+            self.aliens.empty()
+            self.alien_bullets.empty()
+            
+            # 创建一个新的外星舰队，并将飞船放在屏幕底部的中央
+            self._create_fleet()
+            self.ship.center_ship()
+            
+            # 暂停
+            sleep(0.5)
+        else:
+            self.game_active = False
+            
+            pygame.mouse.set_visible(True)
+            
     def _check_bullet_collisions(self):            
         # 检查是否有子弹击中了外星人
         # 如果是，就删除相应的子弹和外星人
@@ -224,6 +225,77 @@ class AlienInvasion:
         if not self.aliens:
             # 删除现有的子弹并创建一个新的外星舰队
             self._start_new_level()
+    
+    def _check_alien_bullet_hit(self):
+        """响应外星人子弹击中飞船"""
+        if pygame.sprite.spritecollideany(self.ship, self.alien_bullets):
+            self._ship_hit()
+            
+    def _check_shield_collisions(self):
+        """响应子弹撞倒盾牌"""
+        hit_bullet = pygame.sprite.spritecollideany(self.shield, 
+                                                    self.alien_bullets)
+        if hit_bullet:
+            self.alien_bullets.remove(hit_bullet)
+            self.bounce_sound.play()
+            
+                  
+    
+    def _alien_fire(self):
+        
+        
+        all_bottom_y = [alien.rect.bottom for alien in self.aliens.sprites()]
+        max_bottom = max(all_bottom_y)
+        bottom_row = [alien for alien in self.aliens 
+                      if alien.rect.bottom == max_bottom]
+        
+        shooting_alien = random.choice(bottom_row)
+            
+        dx = self.ship.rect.centerx - shooting_alien.rect.centerx
+        dy = self.ship.rect.centery - shooting_alien.rect.centery
+        distance = math.hypot(dx, dy)
+        if distance == 0:
+            pass
+            
+        else:
+            dir_x = dx / distance
+            dir_y = dy / distance
+            rad = math.atan2(dir_x, dir_y)
+            angle = math.degrees(rad)
+            
+        if len(self.alien_bullets) < self.settings.alien_bullet_limit:
+            alien_bullet = AlienBullet(self, shooting_alien, dir_x, dir_y, angle)
+            
+            self.alien_bullets.add(alien_bullet)
+            
+    
+    
+    def _fire_bullet(self):
+        """创建一颗子弹，并将其加入编组bullets"""
+        if len(self.bullets) < self.settings.bullets_allowed:
+            new_bullet = Bullet(self) 
+            self.bullets.add(new_bullet)
+            self.shooting_sound.play()                      
+                    
+    def _update_bullets(self):
+        """更新子弹的位置并删除已消失的子弹"""
+        # 更新子弹的位置
+        self.bullets.update()
+        
+        # 删除已消失的子弹
+        for bullet in self.bullets.copy():
+            if bullet.rect.bottom <= 0:
+                self.bullets.remove(bullet)
+        
+        self._check_bullet_collisions()
+        
+    def _update_alien_bullets(self):
+        self.alien_bullets.update()
+        for alien_bullet in self.alien_bullets.copy():
+            if alien_bullet.rect.top >= self.settings.screen_height:
+                self.alien_bullets.remove(alien_bullet)
+
+   
             
     def _start_new_level(self):
         # 删除现有的子弹并创建一个新的外星舰队
@@ -285,12 +357,33 @@ class AlienInvasion:
             alien.rect.y += self.settings.fleet_drop_speed
         self.settings.fleet_direction *= -1
         
+    def run_game(self):
+        """开始游戏的主循环"""
+        while True:
+            self._check_events()
+            
+            if self.game_active:
+                self.ship.update()
+                self.shield.update()
+                self._update_bullets()
+                self._update_aliens()
+                self._alien_fire()
+                self._update_alien_bullets()
+                self._check_alien_bullet_hit()
+                self._check_shield_collisions()
+            
+            self._update_screen()
+            self.clock.tick(60)
+    
     def _update_screen(self):
         """更新屏幕上的图像，并切换到新屏幕"""
         self.screen.fill(self.settings.bg_color)
         for bullet in self.bullets.sprites():
             bullet.draw_bullet()
+        for alien_bullet in self.alien_bullets.sprites():
+            alien_bullet.draw_bullet()
         self.ship.blitme()
+        self.shield.draw_shield()
         self.aliens.draw(self.screen)
         
         # 显示得分
